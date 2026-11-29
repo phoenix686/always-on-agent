@@ -57,6 +57,31 @@ class StorageSafetyTests(unittest.TestCase):
 
         storage.DATABASE_PATH = original_path
 
+    def test_event_inbox_deduplicates_and_completes_events(self):
+        original_path = storage.DATABASE_PATH
+
+        with tempfile.TemporaryDirectory() as directory:
+            storage.DATABASE_PATH = Path(directory) / "test.db"
+            first_id = storage.add_event(
+                "reminder_due",
+                '{"reminder_id": 1}',
+                deduplication_key="reminder_due:1",
+            )
+            duplicate_id = storage.add_event(
+                "reminder_due",
+                '{"reminder_id": 1}',
+                deduplication_key="reminder_due:1",
+            )
+
+            self.assertEqual(first_id, duplicate_id)
+
+            event = storage.claim_pending_event()
+            self.assertEqual(event["id"], first_id)
+            storage.complete_event(first_id)
+            self.assertIsNone(storage.claim_pending_event())
+
+        storage.DATABASE_PATH = original_path
+
 
 if __name__ == "__main__":
     unittest.main()

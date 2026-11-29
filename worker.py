@@ -1,8 +1,16 @@
+import json
 import argparse
 import time
 
 from notifier import ConsoleNotifier, Notifier
-from storage import get_due_reminders, mark_reminder_completed
+from storage import (
+    add_event,
+    claim_pending_event,
+    complete_event,
+    fail_event,
+    get_due_reminders,
+    mark_reminder_completed,
+)
 
 
 def run_once(notifier: Notifier | None = None):
@@ -10,13 +18,38 @@ def run_once(notifier: Notifier | None = None):
     due_reminders = get_due_reminders()
 
     for reminder in due_reminders:
-        notifier.notify(
-            "Reminder due",
-            f"{reminder['task']} ({reminder['date']} at {reminder['time']})",
+        add_event(
+            "reminder_due",
+            json.dumps(
+                {
+                    "reminder_id": reminder["id"],
+                    "task": reminder["task"],
+                    "date": reminder["date"],
+                    "time": reminder["time"],
+                }
+            ),
+            deduplication_key=f"reminder_due:{reminder['id']}",
         )
-        mark_reminder_completed(reminder["id"])
 
-    return len(due_reminders)
+    processed = 0
+    while event := claim_pending_event():
+        try:
+            if event["event_type"] != "reminder_due":
+                raise ValueError(f"Unsupported event type: {event['event_type']}")
+
+            payload = json.loads(event["payload"])
+            notifier.notify(
+                "Reminder due",
+                f"{payload['task']} ({payload['date']} at {payload['time']})",
+            )
+            mark_reminder_completed(payload["reminder_id"])
+            complete_event(event["id"])
+            processed += 1
+        except Exception as error:
+            fail_event(event["id"], str(error))
+            raise
+
+    return processed
 
 
 def main():

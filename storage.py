@@ -28,6 +28,20 @@ def connect():
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_type TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                deduplication_key TEXT UNIQUE,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                processed_at TEXT,
+                error TEXT
+            )
+            """
+        )
         try:
             connection.execute(
                 "ALTER TABLE reminders ADD COLUMN completed INTEGER NOT NULL DEFAULT 0"
@@ -232,3 +246,70 @@ def evict_memories(max_memories: int, now: datetime | None = None):
             evicted = 0
 
         return expired + evicted
+
+
+def add_event(event_type: str, payload: str, deduplication_key: str | None = None):
+    with connect() as connection:
+        try:
+            cursor = connection.execute(
+                """
+                INSERT INTO events (event_type, payload, deduplication_key)
+                VALUES (?, ?, ?)
+                """,
+                (event_type, payload, deduplication_key),
+            )
+        except sqlite3.IntegrityError:
+            if deduplication_key is None:
+                raise
+            existing = connection.execute(
+                "SELECT id FROM events WHERE deduplication_key = ?",
+                (deduplication_key,),
+            ).fetchone()
+            return existing["id"] if existing else None
+        return cursor.lastrowid
+
+
+def claim_pending_event():
+    with connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        event = connection.execute(
+            """
+            SELECT id, event_type, payload, status, deduplication_key
+            FROM events
+            WHERE status = 'pending'
+            ORDER BY id
+            LIMIT 1
+            """
+        ).fetchone()
+        if event is None:
+            return None
+
+        connection.execute(
+            "UPDATE events SET status = 'processing' WHERE id = ?",
+            (event["id"],),
+        )
+        return event
+
+
+def complete_event(event_id: int):
+    with connect() as connection:
+        connection.execute(
+            """
+            UPDATE events
+            SET status = 'completed', processed_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND status = 'processing'
+            """,
+            (event_id,),
+        )
+
+
+def fail_event(event_id: int, error: str):
+    with connect() as connection:
+        connection.execute(
+            """
+            UPDATE events
+            SET status = 'failed', error = ?, processed_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND status = 'processing'
+            """,
+            (error[:1000], event_id),
+        )
