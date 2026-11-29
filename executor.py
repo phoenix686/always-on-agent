@@ -1,18 +1,23 @@
 from storage import add_memory, add_reminder, get_memories, get_reminders
+from datetime_utils import normalize_reminder
 
 
 def create_reminder(arguments):
-    created = add_reminder(arguments.task, arguments.date, arguments.time)
+    scheduled_for, normalized_date, normalized_time = normalize_reminder(
+        arguments.date,
+        arguments.time,
+    )
+    created = add_reminder(arguments.task, normalized_date, normalized_time)
     if not created:
         print(
             f"Reminder already exists: {arguments.task} "
-            f"on {arguments.date} at {arguments.time}"
+            f"on {normalized_date} at {normalized_time}"
         )
         return
 
     print(
         f"Reminder created: {arguments.task} "
-        f"on {arguments.date} at {arguments.time}"
+        f"for {scheduled_for}"
     )
 
 
