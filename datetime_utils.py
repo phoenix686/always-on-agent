@@ -22,7 +22,7 @@ def _parse_date(value: str, today: date) -> date:
 
 
 def _parse_time(value: str) -> time:
-    cleaned = value.strip().upper().replace(".", "")
+    cleaned = value.strip().upper().replace(".", ":")
     cleaned = re.sub(r"\s+", " ", cleaned)
 
     for format_string in (

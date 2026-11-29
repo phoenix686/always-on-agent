@@ -19,6 +19,13 @@ class AgentHarnessTests(unittest.TestCase):
         self.assertEqual(normalized_date, "2026-11-30")
         self.assertEqual(normalized_time, "10:00")
 
+        _, _, dotted_time = normalize_reminder(
+            "2026-11-29",
+            "11.15 am",
+            datetime(2026, 11, 29, 9, 0, tzinfo=AGENT_TIMEZONE),
+        )
+        self.assertEqual(dotted_time, "11:15")
+
     def test_future_reminder_is_not_due(self):
         now = datetime(2026, 11, 29, 12, 0, tzinfo=AGENT_TIMEZONE)
         self.assertEqual(get_due_reminders(now), [])
