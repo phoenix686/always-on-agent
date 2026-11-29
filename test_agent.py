@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime
 
 from datetime_utils import AGENT_TIMEZONE, normalize_reminder
+from storage import get_due_reminders
 
 from agent import run_with_repair
 
@@ -17,6 +18,10 @@ class AgentHarnessTests(unittest.TestCase):
         self.assertEqual(scheduled, "2026-11-30T10:00:00+05:30")
         self.assertEqual(normalized_date, "2026-11-30")
         self.assertEqual(normalized_time, "10:00")
+
+    def test_future_reminder_is_not_due(self):
+        now = datetime(2026, 11, 29, 12, 0, tzinfo=AGENT_TIMEZONE)
+        self.assertEqual(get_due_reminders(now), [])
 
     def test_valid_json_string_is_accepted(self):
         response = '{"tool":"no_action","arguments":{"reason":"Question only"}}'

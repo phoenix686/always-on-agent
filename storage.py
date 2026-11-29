@@ -1,6 +1,9 @@
 import os
 import sqlite3
+from datetime import datetime
 from pathlib import Path
+
+from datetime_utils import AGENT_TIMEZONE
 
 
 DATABASE_PATH = Path(
@@ -22,6 +25,13 @@ def connect():
         )
         """
     )
+    try:
+        connection.execute(
+            "ALTER TABLE reminders ADD COLUMN completed INTEGER NOT NULL DEFAULT 0"
+        )
+    except sqlite3.OperationalError as error:
+        if "duplicate column name" not in str(error).lower():
+            raise
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS memories (
@@ -75,3 +85,41 @@ def get_memories():
         return connection.execute(
             "SELECT content, created_at FROM memories ORDER BY id"
         ).fetchall()
+
+
+def get_due_reminders(now: datetime | None = None):
+    current = now or datetime.now(AGENT_TIMEZONE)
+    due = []
+
+    with connect() as connection:
+        reminders = connection.execute(
+            """
+            SELECT id, task, date, time
+            FROM reminders
+            WHERE completed = 0
+            ORDER BY date, time, id
+            """
+        ).fetchall()
+
+    for reminder in reminders:
+        try:
+            scheduled = datetime.fromisoformat(
+                f"{reminder['date']}T{reminder['time']}:00+05:30"
+            )
+        except ValueError:
+            # Older reminders may contain natural-language dates. They are
+            # left untouched until the user recreates them in normalized form.
+            continue
+
+        if scheduled <= current:
+            due.append(reminder)
+
+    return due
+
+
+def mark_reminder_completed(reminder_id):
+    with connect() as connection:
+        connection.execute(
+            "UPDATE reminders SET completed = 1 WHERE id = ?",
+            (reminder_id,),
+        )
