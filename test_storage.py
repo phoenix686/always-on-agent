@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import storage
@@ -34,6 +35,25 @@ class StorageSafetyTests(unittest.TestCase):
 
             self.assertTrue(storage.delete_reminder(reminder_id))
             self.assertFalse(storage.get_reminders())
+
+        storage.DATABASE_PATH = original_path
+
+    def test_memory_eviction_keeps_high_importance_entries(self):
+        original_path = storage.DATABASE_PATH
+
+        with tempfile.TemporaryDirectory() as directory:
+            storage.DATABASE_PATH = Path(directory) / "test.db"
+            storage.add_memory("low priority", importance=1)
+            storage.add_memory("important preference", importance=5)
+            storage.add_memory("medium note", importance=3)
+
+            removed = storage.evict_memories(max_memories=2)
+            memories = storage.get_memories()
+            contents = [memory["content"] for memory in memories]
+
+            self.assertEqual(removed, 1)
+            self.assertIn("important preference", contents)
+            self.assertEqual(len(contents), 2)
 
         storage.DATABASE_PATH = original_path
 

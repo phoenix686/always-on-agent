@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -40,8 +40,32 @@ def connect():
             CREATE TABLE IF NOT EXISTS memories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 content TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                importance INTEGER NOT NULL DEFAULT 1,
+                confidence REAL NOT NULL DEFAULT 1.0,
+                last_accessed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                expires_at TEXT
             )
+            """
+        )
+        for column, definition in (
+            ("importance", "INTEGER NOT NULL DEFAULT 1"),
+            ("confidence", "REAL NOT NULL DEFAULT 1.0"),
+            ("last_accessed_at", "TEXT"),
+            ("expires_at", "TEXT"),
+        ):
+            try:
+                connection.execute(
+                    f"ALTER TABLE memories ADD COLUMN {column} {definition}"
+                )
+            except sqlite3.OperationalError as error:
+                if "duplicate column name" not in str(error).lower():
+                    raise
+        connection.execute(
+            """
+            UPDATE memories
+            SET last_accessed_at = CURRENT_TIMESTAMP
+            WHERE last_accessed_at IS NULL
             """
         )
         connection.commit()
@@ -76,11 +100,20 @@ def add_reminder(task, date, time):
         return True
 
 
-def add_memory(content):
+def add_memory(content, importance=1, confidence=1.0, expires_at=None):
+    if not 1 <= importance <= 5:
+        raise ValueError("importance must be between 1 and 5")
+    if not 0.0 <= confidence <= 1.0:
+        raise ValueError("confidence must be between 0 and 1")
+
     with connect() as connection:
         connection.execute(
-            "INSERT INTO memories (content) VALUES (?)",
-            (content,),
+            """
+            INSERT INTO memories
+                (content, importance, confidence, last_accessed_at, expires_at)
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?)
+            """,
+            (content, importance, confidence, expires_at),
         )
 
 
@@ -93,9 +126,19 @@ def get_reminders():
 
 def get_memories():
     with connect() as connection:
-        return connection.execute(
-            "SELECT content, created_at FROM memories ORDER BY id"
+        memories = connection.execute(
+            """
+            SELECT id, content, created_at, importance, confidence, expires_at
+            FROM memories
+            WHERE expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP
+            ORDER BY importance DESC, last_accessed_at DESC, id DESC
+            """
         ).fetchall()
+        connection.executemany(
+            "UPDATE memories SET last_accessed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            [(memory["id"],) for memory in memories],
+        )
+        return memories
 
 
 def get_due_reminders(now: datetime | None = None):
@@ -144,3 +187,48 @@ def delete_reminder(reminder_id: int):
             (reminder_id,),
         )
         return cursor.rowcount == 1
+
+
+def evict_completed_reminders(cutoff: datetime):
+    with connect() as connection:
+        cursor = connection.execute(
+            """
+            DELETE FROM reminders
+            WHERE completed = 1 AND created_at < ?
+            """,
+            (cutoff.strftime("%Y-%m-%d %H:%M:%S"),),
+        )
+        return cursor.rowcount
+
+
+def evict_memories(max_memories: int, now: datetime | None = None):
+    if max_memories < 1:
+        raise ValueError("max_memories must be at least 1")
+
+    with connect() as connection:
+        expired = connection.execute(
+            """
+            DELETE FROM memories
+            WHERE expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP
+            """
+        ).rowcount
+
+        keep_ids = connection.execute(
+            """
+            SELECT id FROM memories
+            ORDER BY importance DESC, last_accessed_at DESC, id DESC
+            LIMIT ?
+            """,
+            (max_memories,),
+        ).fetchall()
+        ids = [memory["id"] for memory in keep_ids]
+        if ids:
+            placeholders = ", ".join("?" for _ in ids)
+            evicted = connection.execute(
+                f"DELETE FROM memories WHERE id NOT IN ({placeholders})",
+                ids,
+            ).rowcount
+        else:
+            evicted = 0
+
+        return expired + evicted
