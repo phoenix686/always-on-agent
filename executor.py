@@ -1,4 +1,4 @@
-from storage import add_memory, add_reminder, get_reminders
+from storage import add_memory, add_reminder, get_memories, get_reminders
 
 
 def create_reminder(arguments):
@@ -32,6 +32,17 @@ def list_tasks(arguments):
         print(f"- {reminder['task']} on {reminder['date']} at {reminder['time']}")
 
 
+def list_memories(arguments):
+    memories = get_memories()
+    if not memories:
+        print("No saved memories")
+        return
+
+    print("Saved memories:")
+    for memory in memories:
+        print(f"- {memory['content']}")
+
+
 def handle_no_action(arguments):
     print(f"No action taken: {arguments.reason}")
 
@@ -45,6 +56,9 @@ def execute_tool(tool_call):
 
     if tool_call.tool == "list_tasks":
         return list_tasks(tool_call.arguments)
+
+    if tool_call.tool == "list_memories":
+        return list_memories(tool_call.arguments)
 
     if tool_call.tool == "no_action":
         return handle_no_action(tool_call.arguments)

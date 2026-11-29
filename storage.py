@@ -68,3 +68,10 @@ def get_reminders():
         return connection.execute(
             "SELECT task, date, time FROM reminders ORDER BY id"
         ).fetchall()
+
+
+def get_memories():
+    with connect() as connection:
+        return connection.execute(
+            "SELECT content, created_at FROM memories ORDER BY id"
+        ).fetchall()

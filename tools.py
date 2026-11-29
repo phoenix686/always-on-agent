@@ -26,6 +26,10 @@ class ListTasksArguments(BaseModel):
     pass
 
 
+class ListMemoriesArguments(BaseModel):
+    pass
+
+
 class NoActionArguments(BaseModel):
     reason: str = Field(min_length=1)
 
@@ -33,6 +37,7 @@ TOOL_REGISTRY = {
     "create_reminder": ReminderArguments,
     "save_memory": MemoryArguments,
     "list_tasks": ListTasksArguments,
+    "list_memories": ListMemoriesArguments,
     "no_action": NoActionArguments,
 }
 
@@ -48,6 +53,10 @@ TOOL_DESCRIPTIONS = {
     "list_tasks": (
         "List saved reminders and tasks. "
         "Use when the user asks what tasks or reminders they have."
+    ),
+    "list_memories": (
+        "List saved personal facts and preferences. "
+        "Use when the user asks what you remember about them."
     ),
     "no_action": "Respond without changing anything.",
 }
@@ -68,6 +77,11 @@ class ListTasksCall(BaseModel):
     arguments: ListTasksArguments
 
 
+class ListMemoriesCall(BaseModel):
+    tool: Literal["list_memories"]
+    arguments: ListMemoriesArguments
+
+
 class NoActionCall(BaseModel):
     tool: Literal["no_action"]
     arguments: NoActionArguments
@@ -78,6 +92,7 @@ ToolCall = Annotated[
         ReminderCall,
         MemoryCall,
         ListTasksCall,
+        ListMemoriesCall,
         NoActionCall,
     ],
     Field(discriminator="tool"),

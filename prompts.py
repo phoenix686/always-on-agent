@@ -19,6 +19,7 @@ Routing examples:
 - "I prefer quiet mornings" -> save_memory
 - "Remind me to study tomorrow" -> create_reminder
 - "What tasks do I have?" -> list_tasks
+- "What do you remember about me?" -> list_memories
 - "What is photosynthesis?" -> no_action
 
 Reminder extraction rule:

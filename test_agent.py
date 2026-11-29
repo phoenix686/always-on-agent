@@ -33,6 +33,13 @@ class AgentHarnessTests(unittest.TestCase):
                 max_attempts=2,
             )
 
+    def test_memory_retrieval_tool_is_valid(self):
+        response = '{"tool":"list_memories","arguments":{}}'
+
+        result = run_with_repair("What do you remember about me?", lambda messages: response)
+
+        self.assertEqual(result.tool, "list_memories")
+
 
 if __name__ == "__main__":
     unittest.main()
