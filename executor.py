@@ -2,7 +2,14 @@ from storage import add_memory, add_reminder, get_reminders
 
 
 def create_reminder(arguments):
-    add_reminder(arguments.task, arguments.date, arguments.time)
+    created = add_reminder(arguments.task, arguments.date, arguments.time)
+    if not created:
+        print(
+            f"Reminder already exists: {arguments.task} "
+            f"on {arguments.date} at {arguments.time}"
+        )
+        return
+
     print(
         f"Reminder created: {arguments.task} "
         f"on {arguments.date} at {arguments.time}"

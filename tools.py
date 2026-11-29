@@ -4,9 +4,18 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 
 class ReminderArguments(BaseModel):
-    task: str = Field(min_length=1)
-    date: str = Field(min_length=1)
-    time: str = Field(min_length=1)
+    task: str = Field(
+        min_length=1,
+        description="Only the activity to remember; exclude date and time.",
+    )
+    date: str = Field(
+        min_length=1,
+        description="Only the requested date, such as 'tomorrow' or '2026-12-01'.",
+    )
+    time: str = Field(
+        min_length=1,
+        description="Only the requested time, preferably in HH:MM format.",
+    )
 
 
 class MemoryArguments(BaseModel):

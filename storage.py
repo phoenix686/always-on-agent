@@ -37,10 +37,22 @@ def connect():
 
 def add_reminder(task, date, time):
     with connect() as connection:
+        existing = connection.execute(
+            """
+            SELECT 1 FROM reminders
+            WHERE task = ? AND date = ? AND time = ?
+            LIMIT 1
+            """,
+            (task, date, time),
+        ).fetchone()
+        if existing:
+            return False
+
         connection.execute(
             "INSERT INTO reminders (task, date, time) VALUES (?, ?, ?)",
             (task, date, time),
         )
+        return True
 
 
 def add_memory(content):

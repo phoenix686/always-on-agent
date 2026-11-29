@@ -21,6 +21,11 @@ Routing examples:
 - "What tasks do I have?" -> list_tasks
 - "What is photosynthesis?" -> no_action
 
+Reminder extraction rule:
+For "Remind me to study tomorrow at 10am", return
+{{"tool":"create_reminder","arguments":{{"task":"study","date":"tomorrow","time":"10:00"}}}}.
+The task must not contain the date or time.
+
 Return only one JSON object with this shape:
 {{"tool": "allowed tool name", "arguments": {{}}}}
 
