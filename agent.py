@@ -1,10 +1,31 @@
+import json
+from collections.abc import Callable
+from typing import Any
+
 from pydantic import ValidationError
 
 from prompts import build_system_prompt
 from tools import validate_tool_call
 
 
-def run_with_repair(user_message, generate_response, max_attempts=3):
+def parse_model_response(response: Any) -> dict:
+    """Convert a model response into a JSON object for Pydantic validation."""
+    if isinstance(response, str):
+        parsed = json.loads(response)
+    else:
+        parsed = response
+
+    if not isinstance(parsed, dict):
+        raise TypeError("Model response must be a JSON object")
+
+    return parsed
+
+
+def run_with_repair(
+    user_message: str,
+    generate_response: Callable,
+    max_attempts: int = 3,
+):
     """Generate a tool call and retry when the response fails validation."""
     messages = [
         {
@@ -21,7 +42,8 @@ def run_with_repair(user_message, generate_response, max_attempts=3):
         response = generate_response(messages)
 
         try:
-            validated_call = validate_tool_call(response)
+            parsed_response = parse_model_response(response)
+            validated_call = validate_tool_call(parsed_response)
             print(f"Valid response received on attempt {attempt}")
             return validated_call
         except (ValidationError, ValueError, TypeError, KeyError) as error:
@@ -35,7 +57,7 @@ def run_with_repair(user_message, generate_response, max_attempts=3):
             messages.append(
                 {
                     "role": "assistant",
-                    "content": str(response),
+                        "content": str(response),
                 }
             )
             messages.append(
