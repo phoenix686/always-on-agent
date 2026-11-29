@@ -1,18 +1,18 @@
 import argparse
 import time
 
+from notifier import ConsoleNotifier, Notifier
 from storage import get_due_reminders, mark_reminder_completed
 
 
-def run_once():
+def run_once(notifier: Notifier | None = None):
+    notifier = notifier or ConsoleNotifier()
     due_reminders = get_due_reminders()
 
     for reminder in due_reminders:
-        print(
-            "REMINDER DUE: "
-            f"{reminder['task']} "
-            f"({reminder['date']} at {reminder['time']})",
-            flush=True,
+        notifier.notify(
+            "Reminder due",
+            f"{reminder['task']} ({reminder['date']} at {reminder['time']})",
         )
         mark_reminder_completed(reminder["id"])
 
