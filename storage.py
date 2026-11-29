@@ -1,6 +1,7 @@
 import os
 import sqlite3
 from datetime import datetime
+from contextlib import contextmanager
 from pathlib import Path
 
 from datetime_utils import AGENT_TIMEZONE
@@ -11,38 +12,48 @@ DATABASE_PATH = Path(
 )
 
 
+@contextmanager
 def connect():
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
-    connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS reminders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            task TEXT NOT NULL,
-            date TEXT NOT NULL,
-            time TEXT NOT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
     try:
         connection.execute(
-            "ALTER TABLE reminders ADD COLUMN completed INTEGER NOT NULL DEFAULT 0"
+            """
+            CREATE TABLE IF NOT EXISTS reminders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task TEXT NOT NULL,
+                date TEXT NOT NULL,
+                time TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
         )
-    except sqlite3.OperationalError as error:
-        if "duplicate column name" not in str(error).lower():
+        try:
+            connection.execute(
+                "ALTER TABLE reminders ADD COLUMN completed INTEGER NOT NULL DEFAULT 0"
+            )
+        except sqlite3.OperationalError as error:
+            if "duplicate column name" not in str(error).lower():
+                raise
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS memories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.commit()
+        try:
+            yield connection
+        except Exception:
+            connection.rollback()
             raise
-    connection.execute(
-        """
-        CREATE TABLE IF NOT EXISTS memories (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            content TEXT NOT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-    connection.commit()
-    return connection
+        else:
+            connection.commit()
+    finally:
+        connection.close()
 
 
 def add_reminder(task, date, time):
@@ -76,7 +87,7 @@ def add_memory(content):
 def get_reminders():
     with connect() as connection:
         return connection.execute(
-            "SELECT task, date, time FROM reminders ORDER BY id"
+            "SELECT id, task, date, time FROM reminders ORDER BY id"
         ).fetchall()
 
 
@@ -123,3 +134,13 @@ def mark_reminder_completed(reminder_id):
             "UPDATE reminders SET completed = 1 WHERE id = ?",
             (reminder_id,),
         )
+
+
+def delete_reminder(reminder_id: int):
+    """Delete one reminder by its numeric database id."""
+    with connect() as connection:
+        cursor = connection.execute(
+            "DELETE FROM reminders WHERE id = ?",
+            (reminder_id,),
+        )
+        return cursor.rowcount == 1

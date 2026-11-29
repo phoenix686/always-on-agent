@@ -6,20 +6,23 @@ from pydantic import BaseModel, Field, TypeAdapter
 class ReminderArguments(BaseModel):
     task: str = Field(
         min_length=1,
+        max_length=300,
         description="Only the activity to remember; exclude date and time.",
     )
     date: str = Field(
         min_length=1,
+        max_length=50,
         description="Only the requested date, such as 'tomorrow' or '2026-12-01'.",
     )
     time: str = Field(
         min_length=1,
+        max_length=30,
         description="Only the requested time, preferably in HH:MM format.",
     )
 
 
 class MemoryArguments(BaseModel):
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=1000)
 
 
 class ListTasksArguments(BaseModel):
@@ -31,7 +34,7 @@ class ListMemoriesArguments(BaseModel):
 
 
 class NoActionArguments(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=300)
 
 TOOL_REGISTRY = {
     "create_reminder": ReminderArguments,
