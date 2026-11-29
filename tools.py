@@ -1,0 +1,86 @@
+from typing import Annotated, Literal, Union
+
+from pydantic import BaseModel, Field, TypeAdapter
+
+
+class ReminderArguments(BaseModel):
+    task: str = Field(min_length=1)
+    date: str = Field(min_length=1)
+    time: str = Field(min_length=1)
+
+
+class MemoryArguments(BaseModel):
+    content: str = Field(min_length=1)
+
+
+class ListTasksArguments(BaseModel):
+    pass
+
+
+class NoActionArguments(BaseModel):
+    reason: str = Field(min_length=1)
+
+TOOL_REGISTRY = {
+    "create_reminder": ReminderArguments,
+    "save_memory": MemoryArguments,
+    "list_tasks": ListTasksArguments,
+    "no_action": NoActionArguments,
+}
+
+TOOL_DESCRIPTIONS = {
+    "create_reminder": "Create a reminder for a future date and time.",
+    "save_memory": "Save a personal fact or preference.",
+    "list_tasks": "List pending tasks and reminders.",
+    "no_action": "Respond without changing anything.",
+}
+
+
+class ReminderCall(BaseModel):
+    tool: Literal["create_reminder"]
+    arguments: ReminderArguments
+
+
+class MemoryCall(BaseModel):
+    tool: Literal["save_memory"]
+    arguments: MemoryArguments
+
+
+class ListTasksCall(BaseModel):
+    tool: Literal["list_tasks"]
+    arguments: ListTasksArguments
+
+
+class NoActionCall(BaseModel):
+    tool: Literal["no_action"]
+    arguments: NoActionArguments
+
+
+ToolCall = Annotated[
+    Union[
+        ReminderCall,
+        MemoryCall,
+        ListTasksCall,
+        NoActionCall,
+    ],
+    Field(discriminator="tool"),
+]
+
+TOOL_CALL_ADAPTER = TypeAdapter(ToolCall)
+
+
+def validate_tool_call(response):
+    return TOOL_CALL_ADAPTER.validate_python(response)
+
+
+def get_tool_schemas():
+    return [
+        {
+            "name": name,
+            "parameters": schema.model_json_schema(),
+        }
+        for name, schema in TOOL_REGISTRY.items()
+    ]
+
+
+def get_output_schema():
+    return TOOL_CALL_ADAPTER.json_schema()
