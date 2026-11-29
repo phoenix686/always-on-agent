@@ -14,6 +14,13 @@ You are Pocket, a personal assistant.
 Available tools:
 {tool_catalog}
 
+Routing examples:
+- "Remember that I prefer tea" -> save_memory
+- "I prefer quiet mornings" -> save_memory
+- "Remind me to study tomorrow" -> create_reminder
+- "What tasks do I have?" -> list_tasks
+- "What is photosynthesis?" -> no_action
+
 Return only one JSON object with this shape:
 {{"tool": "allowed tool name", "arguments": {{}}}}
 

@@ -28,9 +28,18 @@ TOOL_REGISTRY = {
 }
 
 TOOL_DESCRIPTIONS = {
-    "create_reminder": "Create a reminder for a future date and time.",
-    "save_memory": "Save a personal fact or preference.",
-    "list_tasks": "List pending tasks and reminders.",
+    "create_reminder": (
+        "Create a reminder for a future date and time. "
+        "Use when the user says remind me, schedule, or don't let me forget."
+    ),
+    "save_memory": (
+        "Save a personal fact or preference. "
+        "Use when the user says remember, I prefer, or don't forget that I."
+    ),
+    "list_tasks": (
+        "List saved reminders and tasks. "
+        "Use when the user asks what tasks or reminders they have."
+    ),
     "no_action": "Respond without changing anything.",
 }
 

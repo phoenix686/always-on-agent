@@ -1,4 +1,8 @@
+from storage import add_memory, add_reminder, get_reminders
+
+
 def create_reminder(arguments):
+    add_reminder(arguments.task, arguments.date, arguments.time)
     print(
         f"Reminder created: {arguments.task} "
         f"on {arguments.date} at {arguments.time}"
@@ -6,11 +10,19 @@ def create_reminder(arguments):
 
 
 def save_memory(arguments):
+    add_memory(arguments.content)
     print(f"Memory saved: {arguments.content}")
 
 
 def list_tasks(arguments):
-    print("Pending tasks listed")
+    reminders = get_reminders()
+    if not reminders:
+        print("No saved reminders")
+        return
+
+    print("Saved reminders:")
+    for reminder in reminders:
+        print(f"- {reminder['task']} on {reminder['date']} at {reminder['time']}")
 
 
 def handle_no_action(arguments):
